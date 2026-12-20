@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl" data-theme="dark">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; media-src 'self' blob: https:; connect-src 'self' https://mvykincoeacnpxfnwhoy.supabase.co; frame-src https://drive.google.com; object-src 'none'; base-uri 'none'; form-action 'self'; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https://mvykincoeacnpxfnwhoy.supabase.co; frame-src https:; object-src 'none'; base-uri 'none'; form-action 'self'; upgrade-insecure-requests">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <script>
 /* أمان: إجبار HTTPS + منع تضمين الصفحة جوه موقع تاني (clickjacking) */
@@ -280,6 +280,28 @@ textarea.cl{width:100%;height:140px;background:var(--glow);color:var(--tx);borde
 }
 .vr video,.vr iframe{object-fit:contain;background:#000}
 
+/* الامتحانات والواجبات */
+.bdg{display:inline-block;min-width:20px;padding:1px 7px;border-radius:999px;background:var(--dn);color:#fff;font-size:12px;font-weight:900;margin-right:6px}
+.chip{display:inline-block;padding:4px 12px;border-radius:999px;font-size:12.5px;font-weight:800}
+.chip.new{background:var(--wnbg);color:var(--wn)}.chip.wait{background:var(--glow);color:var(--pr2)}.chip.done{background:var(--okbg);color:var(--ok)}.chip.late{background:var(--dnbg);color:#F87171}
+.tkh{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.tkb{margin:14px 0;line-height:1.9;font-size:16px;white-space:pre-wrap}
+.tkt{margin:24px 0 10px;font-size:17px}
+.tkrow{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
+.imgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:14px}
+.imgs a,.imgs .th{display:block;position:relative;border:1px solid var(--bd);border-radius:var(--rm);overflow:hidden;background:var(--glow);aspect-ratio:3/4}
+.imgs img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .3s var(--ease)}
+.imgs a:hover img{transform:scale(1.05)}
+.th .x{position:absolute;top:6px;left:6px;width:30px;height:30px;border-radius:50%;border:none;background:rgba(0,0,0,.7);color:#fff;font-size:14px;cursor:pointer}
+.pbtn{display:inline-block;padding:13px 22px;border-radius:var(--rm);border:2px dashed var(--pr);background:var(--glow);color:var(--pr2);font-weight:800;cursor:pointer;transition:background .25s,transform .2s var(--ease)}
+.pbtn:hover{background:var(--pr);color:#fff;transform:translateY(-2px)}
+.res{display:flex;align-items:center;gap:16px;margin-top:18px;padding:16px 18px;border-radius:var(--rl);background:var(--okbg);border:1px solid rgba(16,185,129,.4);animation:pop .5s var(--ease) both}
+.res p{margin-top:4px;line-height:1.8}
+.resn{font-family:'Cairo',sans-serif;font-size:30px;font-weight:900;color:var(--ok);white-space:nowrap}
+.ig textarea,textarea.cl2{width:100%;padding:13px 15px;border-radius:var(--rm);border:1px solid var(--bd);background:var(--glow);color:var(--tx);font-size:15px;resize:vertical;transition:border-color .25s,box-shadow .25s}
+.ig textarea:focus{border-color:var(--pr2);box-shadow:0 0 0 4px var(--glow)}
+.mb.wide{max-width:760px;max-height:92vh;overflow:auto}
+
 /* أزرار الفيديو */
 .fsx{display:none}
 .vr.full .fsx,.vr:fullscreen .fsx{display:block}
@@ -410,7 +432,6 @@ const Tip = () => `<div class="tip"><div class="tip-i">💡</div><div class="tip
 
 const lesson = id => S.lessons.find(l => l.id === id);
 const hasUnlock = (sid, lid) => S.unlocks.find(x => x.student_id === sid && x.lesson_id === lid);
-const examOf = (sid, lid) => S.exams.find(x => x.student_id === sid && x.lesson_id === lid);
 const studentOf = () => {
   const u = S.user;
   if (u.role !== 'parent') return u;
@@ -421,14 +442,15 @@ const studentOf = () => {
 const LESSON_COLS = 'id,title,grade,exam_url,sort_order,created_at,video_meta';
 async function loadData() {
   const q = t => sb.from(t).select('*');
-  const [p, l0, u, v, e] = await Promise.all([
+  const [p, l0, u, v, tk, sm] = await Promise.all([
     q('profiles'), sb.from('lessons').select(LESSON_COLS).order('sort_order').order('created_at'),
-    q('unlocks'), q('views').order('viewed_at', { ascending: false }), q('exams')
+    q('unlocks'), q('views').order('viewed_at', { ascending: false }),
+    q('tasks').order('created_at', { ascending: false }), q('task_submissions')
   ]);
   let l = l0;
   if (l.error) l = await q('lessons').order('sort_order').order('created_at'); // قبل تشغيل security.sql بس
   S.profiles = p.data || []; S.lessons = l.data || []; S.unlocks = u.data || [];
-  S.views = v.data || []; S.exams = e.data || [];
+  S.views = v.data || []; S.tasks = tk.data || []; S.subs = sm.data || [];
   if (S.user.role === 'teacher') {
     const [c, d, r] = await Promise.all([q('codes'), q('devices'), q('reset_requests')]);
     S.codes = c.data || []; S.devices = d.data || []; S.resets = r.data || [];
@@ -537,7 +559,7 @@ async function handleTeacherAuth(e) {
 
 async function logout() {
   await sb.auth.signOut();
-  Object.assign(S, { user:null, view:'home', err:'', ok:'', profiles:[], lessons:[], unlocks:[], views:[], exams:[], codes:[], drawer:false });
+  Object.assign(S, { user:null, view:'home', err:'', ok:'', profiles:[], lessons:[], unlocks:[], views:[], exams:[], codes:[], tasks:[], subs:[], imgs:{}, pick:[], taskId:null, gradeTask:null, grading:null, stab:'lessons', drawer:false });
   render();
 }
 
@@ -549,7 +571,6 @@ const toggleAuthMode = () => set({ authMode: S.authMode === 'login' ? 'signup' :
 /* ---------- الطالب ---------- */
 const openCode = lid => set({ codeModal: lid, codeErr: '' });
 const closeCode = () => set({ codeModal: null });
-const openExam = lid => set({ lessonId: lid, view: 'exam' });
 function fsVideo() {
   const el = $('vbox'), d = document;
   const exit = () => { try { (d.exitFullscreen || d.webkitExitFullscreen).call(d); } catch (e) {} };
@@ -578,12 +599,245 @@ async function submitCode(e) {
   openVideo(lid);
 }
 
-async function doneExam() {
-  let { data, error } = await sb.rpc('submit_exam', { p_lesson: S.lessonId });
-  if (error && error.code === 'PGRST202') // قبل تشغيل security.sql بس
-    ({ error } = await sb.from('exams').upsert({ student_id: S.user.id, lesson_id: S.lessonId, submitted: true }, { onConflict: 'student_id,lesson_id' }));
-  if (error || (data && data !== 'ok')) return alert(GENERIC_ERR);
-  await loadData(); set({ view: 'home', lessonId: null });
+/* ---------- الامتحانات والواجبات (بالصور) ---------- */
+Object.assign(S, { tasks: [], subs: [], stab: 'lessons', taskId: null, pick: [], ans: '', imgs: {}, gradeTask: null, grading: null });
+const KIND = { exam: 'امتحان', homework: 'واجب' };
+const taskOf = id => S.tasks.find(t => t.id === id);
+const subOf = (stu, tid) => S.subs.find(x => x.student_id === stu && x.task_id === tid);
+const examsOfLesson = lid => S.tasks.filter(t => t.kind === 'exam' && t.lesson_id === lid);
+const pendingExam = (stu, lid) => examsOfLesson(lid).find(t => !subOf(stu, t.id));
+const scoreTxt = (sc, t) => (sc == null ? '—' : (+sc) + ' / ' + (+t.max_score));
+const statusOf = (sub, t) => !sub ? { k: 'new', txt: 'لم يُسلَّم' } : sub.graded_at ? { k: 'done', txt: 'اتصحح: ' + scoreTxt(sub.score, t) } : { k: 'wait', txt: 'اتسلّم — بانتظار التصحيح' };
+const isLate = (sub, t) => !!(t.due_at && sub && new Date(sub.submitted_at) > new Date(t.due_at));
+const setStab = k => set({ stab: k });
+
+// روابط مؤقتة (ساعة) للصور الخاصة
+async function signedUrls(bucket, paths) {
+  const need = paths.filter(p => !S.imgs[bucket + '/' + p]);
+  if (need.length) {
+    const { data } = await sb.storage.from(bucket).createSignedUrls(need, 3600);
+    (data || []).forEach(d => { if (d.signedUrl && d.path) S.imgs[bucket + '/' + d.path] = d.signedUrl; });
+  }
+  return paths.map(p => S.imgs[bucket + '/' + p] || '');
+}
+
+// تصغير الصورة قبل الرفع (بيوفّر مساحة Supabase وبيخلّي الرفع أسرع على النت الضعيف)
+async function compressImage(file, maxDim = 1500, q = 0.75) {
+  if (!/^image\//.test(file.type)) throw new UErr('الملف لازم يكون صورة');
+  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => createImageBitmap(file)).catch(() => null);
+  if (!bmp) throw new UErr('تعذر قراءة الصورة، جرّب صورة تانية');
+  const r = Math.min(1, maxDim / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(bmp.width * r)); c.height = Math.max(1, Math.round(bmp.height * r));
+  const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(bmp, 0, 0, c.width, c.height);
+  const blob = await new Promise(res => c.toBlob(res, 'image/jpeg', q));
+  if (!blob) throw new UErr('تعذر معالجة الصورة');
+  return blob;
+}
+
+/* ----- الطالب ----- */
+async function openTask(tid) {
+  const t = taskOf(tid); if (!t) return;
+  const sub = subOf(S.user.id, tid);
+  (t.images || []).forEach(p => delete S.imgs['task-files/' + p]);
+  (sub?.images || []).forEach(p => delete S.imgs['submissions/' + p]);
+  S.pick.forEach(p => URL.revokeObjectURL(p.url));
+  set({ view: 'task', taskId: tid, pick: [], ans: sub?.answer_text || '' });
+  await Promise.all([signedUrls('task-files', t.images || []), signedUrls('submissions', sub?.images || [])]);
+  if (S.view === 'task' && S.taskId === tid) render();
+}
+function pickFiles(inp) {
+  const files = [...inp.files]; inp.value = '';
+  const room = 6 - S.pick.length;
+  files.slice(0, Math.max(0, room)).forEach(f => S.pick.push({ f, url: URL.createObjectURL(f) }));
+  if (files.length > room) alert('أقصى عدد صور 6 للتسليم الواحد.');
+  render();
+}
+function dropPick(i) { URL.revokeObjectURL(S.pick[i].url); S.pick.splice(i, 1); render(); }
+
+async function submitTask() {
+  const t = taskOf(S.taskId), btn = $('t_submit');
+  if (!t) return;
+  const uid = S.user.id, old = subOf(uid, t.id);
+  if (!S.pick.length && !(S.ans || '').trim() && !(old?.images || []).length) return alert('ارفع صورة حلّك أو اكتب إجابتك الأول.');
+  btn.disabled = true; btn.textContent = 'جاري الرفع...';
+  try {
+    const paths = [];
+    for (let i = 0; i < S.pick.length; i++) {
+      btn.textContent = 'جاري رفع الصورة ' + (i + 1) + ' من ' + S.pick.length + '...';
+      const blob = await compressImage(S.pick[i].f);
+      const path = `${uid}/${t.id}/${Date.now()}_${i}.jpg`;
+      const { error } = await sb.storage.from('submissions').upload(path, blob, { contentType: 'image/jpeg' });
+      if (error) throw new UErr('تعذر رفع الصورة، اتأكد من النت وجرّب تاني.');
+      paths.push(path);
+    }
+    const finalImgs = paths.length ? paths : (old?.images || []);
+    const { data, error } = await sb.rpc('submit_task', { p_task: t.id, p_text: (S.ans || '').trim() || null, p_images: finalImgs });
+    if (error || data !== 'ok') throw new UErr(({ graded: 'اتصحح خلاص، مينفعش تعدّل التسليم.', toomany: 'أقصى عدد صور 6.', empty: 'ارفع صورة حلّك أو اكتب إجابتك.', denied: 'مش مسموح لك تسلّم ده.' })[data] || GENERIC_ERR);
+    if (paths.length && old?.images?.length) sb.storage.from('submissions').remove(old.images).catch(() => {});
+    S.pick.forEach(p => URL.revokeObjectURL(p.url));
+    await loadData();
+    set({ view: 'home', taskId: null, pick: [], ans: '', stab: t.kind === 'exam' && t.lesson_id ? 'lessons' : t.kind });
+    alert('تم التسليم ✅ هتشوف درجتك هنا بعد ما المستر يصحّح.');
+  } catch (er) { alert(userMsg(er)); btn.disabled = false; btn.textContent = old ? 'تحديث التسليم' : 'تسليم'; }
+}
+
+function TaskList(kind) {
+  const u = S.user;
+  const ts = S.tasks.filter(t => t.kind === kind && t.grade === u.grade);
+  if (!ts.length) return `<div class="empty">${kind === 'exam' ? 'لا توجد امتحانات' : 'لا توجد واجبات'} حالياً لصفك.</div>`;
+  return `<div class="grid">${ts.map(t => {
+    const sub = subOf(u.id, t.id), st = statusOf(sub, t), l = t.lesson_id ? lesson(t.lesson_id) : null;
+    return `<div class="lc"><div class="num">${kind === 'exam' ? '📝' : '📚'}</div><h3>${esc(t.title)}</h3>
+      <div class="mu">الدرجة من ${+t.max_score}${l ? ' • قبل درس: ' + esc(l.title) : ''}${t.due_at ? '<br>آخر موعد: ' + fmt(t.due_at) : ''}</div>
+      <div><span class="chip ${st.k}">${esc(st.txt)}</span>${isLate(sub, t) ? ' <span class="chip late">متأخر</span>' : ''}</div>
+      <button class="la ${st.k === 'done' ? 'ok' : (st.k === 'new' ? 'ex' : '')}" onclick="openTask('${sid(t.id)}')">${st.k === 'done' ? '👁 شوف درجتك وملاحظة المستر' : (sub ? '✏️ شوف / عدّل التسليم' : '📤 افتح وسلّم')}</button></div>`;
+  }).join('')}</div>`;
+}
+
+function TaskView() {
+  const t = taskOf(S.taskId);
+  if (!t) return `<button class="back" onclick="goHome()">← رجوع</button><div class="empty">ده مش موجود.</div>`;
+  const u = S.user, sub = subOf(u.id, t.id), st = statusOf(sub, t), graded = !!sub?.graded_at;
+  const qi = (t.images || []).map(p => S.imgs['task-files/' + p]).filter(Boolean);
+  const mine = (sub?.images || []).map(p => S.imgs['submissions/' + p]).filter(Boolean);
+  const l = t.lesson_id ? lesson(t.lesson_id) : null;
+  const gal = arr => `<div class="imgs">${arr.map(x => `<a href="${esc(safeUrl(x))}" target="_blank" rel="noopener noreferrer"><img src="${esc(safeUrl(x))}" alt="صورة" loading="lazy"></a>`).join('')}</div>`;
+  return `<button class="back" onclick="goHome()">← رجوع</button>
+  <div class="vc"><div class="tkh"><h2>${t.kind === 'exam' ? '📝' : '📚'} ${esc(t.title)}</h2><span class="chip ${st.k}">${esc(st.txt)}</span></div>
+    <div class="mu">${esc(KIND[t.kind] || '')}${l ? ' • قبل درس: ' + esc(l.title) : ''} • الدرجة من ${+t.max_score}${t.due_at ? ' • آخر موعد: ' + fmt(t.due_at) : ''}</div>
+    ${t.body ? `<p class="tkb">${esc(t.body)}</p>` : ''}
+    ${qi.length ? gal(qi) : ((t.images || []).length ? '<div class="mu" style="margin-top:12px">جاري تحميل صور الأسئلة...</div>' : '')}
+    ${graded ? `<div class="res"><div class="resn">${scoreTxt(sub.score, t)}</div><div><b>درجتك</b>${sub.feedback ? `<p>${esc(sub.feedback)}</p>` : ''}</div></div>` : ''}
+    <h3 class="tkt">${sub ? 'تسليمك' : 'سلّم حلّك'}</h3>
+    ${sub && mine.length ? gal(mine) : ''}
+    ${sub && sub.answer_text && graded ? `<p class="tkb">${esc(sub.answer_text)}</p>` : ''}
+    ${graded ? '<p class="mu">اتصحح، مينفعش تعدّل التسليم.</p>' : `
+      <div class="picker"><label class="pbtn">📷 اختار صور حلّك (لحد 6)<input type="file" accept="image/*" multiple onchange="pickFiles(this)" hidden></label>
+        ${S.pick.length ? `<div class="imgs">${S.pick.map((p, i) => `<div class="th"><img src="${esc(p.url)}" alt="معاينة"><button type="button" class="x" onclick="dropPick(${i})" aria-label="شيل الصورة">✕</button></div>`).join('')}</div>` : ''}</div>
+      <div class="ig" style="margin-top:14px"><label>إجابة مكتوبة (اختياري)</label><textarea id="t_ans" rows="4" maxlength="4000" oninput="S.ans=this.value">${esc(S.ans)}</textarea></div>
+      <button class="btn" id="t_submit" onclick="submitTask()">${sub ? 'تحديث التسليم' : 'تسليم'}</button>
+      <p class="mu" style="margin-top:10px">${sub ? 'لو رفعت صور جديدة هتحل محل القديمة، وتقدر تعدّل لحد ما المستر يصحّح.' : 'صوّر الحل بوضوح وارفعه. تقدر تعدّل التسليم لحد ما المستر يصحّح.'}</p>`}
+  </div>`;
+}
+
+/* ----- المستر ----- */
+async function addTask(e) {
+  e.preventDefault();
+  const b = e.target.querySelector('button[type=submit]'); b.disabled = true; b.textContent = 'جاري النشر...';
+  try {
+    const files = [...$('k_files').files];
+    if (files.length > 15) throw new Error('أقصى عدد صور 15');
+    const body = $('k_body').value.trim();
+    if (!files.length && !body) throw new Error('اكتب نص السؤال أو ارفع صور الأسئلة');
+    const kind = $('k_kind').value, grade = $('k_grade').value, lid = kind === 'exam' ? $('k_lesson').value : '';
+    if (lid && lesson(lid)?.grade !== grade) throw new Error('الدرس المربوط مش من نفس الصف');
+    const paths = [];
+    for (let i = 0; i < files.length; i++) {
+      b.textContent = 'جاري رفع الصورة ' + (i + 1) + ' من ' + files.length + '...';
+      const blob = await compressImage(files[i], 1800, 0.82);
+      const path = `${Date.now()}_${i}.jpg`;
+      const { error } = await sb.storage.from('task-files').upload(path, blob, { contentType: 'image/jpeg' });
+      if (error) throw error;
+      paths.push(path);
+    }
+    const { error } = await sb.from('tasks').insert({
+      kind, title: $('k_title').value.trim(), grade, lesson_id: lid || null, body: body || null, images: paths,
+      max_score: +$('k_max').value || 10, due_at: $('k_due').value ? new Date($('k_due').value).toISOString() : null
+    });
+    if (error) throw error;
+    await loadData();
+  } catch (er) { alert('خطأ: ' + (er.message || er) + '\n(لو الرسالة عن جدول مش موجود: شغّل tasks.sql في Supabase الأول)'); }
+  render();
+}
+
+async function delTask(id) {
+  const t = taskOf(id); if (!t) return;
+  if (!confirm('هتمسح "' + t.title + '" وكل تسليمات الطلبة عليه وصورها. متأكد؟')) return;
+  const subImgs = S.subs.filter(x => x.task_id === id).flatMap(x => x.images || []);
+  if (subImgs.length) await sb.storage.from('submissions').remove(subImgs);
+  if ((t.images || []).length) await sb.storage.from('task-files').remove(t.images);
+  const { error } = await sb.from('tasks').delete().eq('id', id);
+  if (error) alert('خطأ: ' + error.message);
+  if (S.gradeTask === id) S.gradeTask = null;
+  await loadData(); render();
+}
+
+async function openGrade(subId) {
+  const x = S.subs.find(q => q.id === subId); if (!x) return;
+  (x.images || []).forEach(p => delete S.imgs['submissions/' + p]);
+  set({ grading: subId });
+  await signedUrls('submissions', x.images || []);
+  if (S.grading === subId) render();
+}
+const closeGrade = () => set({ grading: null });
+async function saveGrade() {
+  const x = S.subs.find(q => q.id === S.grading), t = x && taskOf(x.task_id);
+  if (!x || !t) return;
+  const sc = parseFloat($('g_score').value);
+  if (!(sc >= 0 && sc <= +t.max_score)) return alert('الدرجة لازم تبقى من 0 لـ ' + t.max_score);
+  const { data, error } = await sb.rpc('grade_submission', { p_sub: x.id, p_score: sc, p_feedback: $('g_fb').value });
+  if (error || data !== 'ok') return alert('تعذر حفظ الدرجة. اتأكد إنك شغّلت tasks.sql.');
+  await loadData(); set({ grading: null });
+}
+async function reopenSub() {
+  if (!S.grading || !confirm('هيتلغي التصحيح والطالب يقدر يعدّل تسليمه. متأكد؟')) return;
+  const { data, error } = await sb.rpc('reopen_submission', { p_sub: S.grading });
+  if (error || data !== 'ok') return alert('تعذر التنفيذ.');
+  await loadData(); set({ grading: null });
+}
+
+function TasksTab() {
+  const lessonsOpts = '<option value="">— من غير ربط بدرس —</option>' + S.lessons.map(l => `<option value="${esc(sid(l.id))}">${esc(l.title)} — ${esc(l.grade)}</option>`).join('');
+  const form = `<form class="add" onsubmit="addTask(event)"><h3 style="margin-bottom:14px">➕ إضافة امتحان / واجب</h3>
+    <div class="row"><div class="ig"><label>النوع</label><select id="k_kind"><option value="exam">📝 امتحان</option><option value="homework">📚 واجب</option></select></div>
+      <div class="ig"><label>العنوان</label><input required id="k_title" maxlength="200"></div>
+      <div class="ig"><label>الصف</label>${gradeOpts('k_grade')}</div></div>
+    <div class="row"><div class="ig"><label>ربط بدرس (للامتحان فقط — لازم يتسلّم قبل كود الدرس)</label><select id="k_lesson">${lessonsOpts}</select></div>
+      <div class="ig"><label>الدرجة النهائية</label><input type="number" id="k_max" value="10" min="1" max="1000" step="any"></div>
+      <div class="ig"><label>آخر موعد (اختياري)</label><input type="datetime-local" id="k_due"></div></div>
+    <div class="ig"><label>نص السؤال (اختياري)</label><textarea id="k_body" rows="3" maxlength="4000"></textarea></div>
+    <div class="ig"><label>📷 صور الأسئلة (لحد 15 صورة — صوّر الورقة وارفعها)</label><input type="file" id="k_files" accept="image/*" multiple></div>
+    <button class="btn" type="submit">نشر</button></form>`;
+  const list = S.tasks.length ? S.tasks.map(t => {
+    const stu = S.profiles.filter(p => p.role === 'student' && p.grade === t.grade);
+    const ss = S.subs.filter(x => x.task_id === t.id), graded = ss.filter(x => x.graded_at).length;
+    const l = t.lesson_id ? lesson(t.lesson_id) : null;
+    return `<div class="lc" style="margin-bottom:14px"><div class="tkrow"><div><h3>${t.kind === 'exam' ? '📝' : '📚'} ${esc(t.title)}</h3>
+      <div class="mu">${esc(KIND[t.kind] || '')} • ${esc(t.grade)}${l ? ' • 🔗 ' + esc(l.title) : ''} • من ${+t.max_score}${t.due_at ? ' • آخر موعد: ' + fmt(t.due_at) : ''}</div>
+      <div class="mu">📥 اتسلّم ${ss.length} من ${stu.length} • ✅ اتصحح ${graded}</div></div>
+      <div><button class="sm" onclick="set({gradeTask:'${sid(t.id)}'})">📥 التسليمات</button><button class="sm d" onclick="delTask('${sid(t.id)}')">حذف</button></div></div></div>`;
+  }).join('') : '<div class="empty">لا توجد امتحانات أو واجبات.</div>';
+  return form + SubsPanel() + list;
+}
+
+function SubsPanel() {
+  const t = taskOf(S.gradeTask); if (!t) return '';
+  const rows = S.profiles.filter(p => p.role === 'student' && p.grade === t.grade).map(p => ({ p, x: subOf(p.id, t.id) }))
+    .sort((a, b) => (!!b.x - !!a.x) || ((a.x?.graded_at ? 1 : 0) - (b.x?.graded_at ? 1 : 0)));
+  return `<div class="tw"><div class="sh" style="padding:16px 16px 0"><h3>📥 تسليمات: ${esc(t.title)}</h3><button class="ghost" onclick="set({gradeTask:null})">✕ إغلاق</button></div>
+    <table><thead><tr><th>الطالب</th><th>الموبايل</th><th>وقت التسليم</th><th>الحالة</th><th>الدرجة</th><th></th></tr></thead><tbody>
+    ${rows.length ? rows.map(({ p, x }) => `<tr><td>${esc(p.full_name)}</td><td dir="ltr">${esc(p.phone)}</td>
+      <td>${x ? fmt(x.submitted_at) + (isLate(x, t) ? ' ⏰ متأخر' : '') : '—'}</td>
+      <td>${x ? (x.graded_at ? '✅ اتصحح' : '🟡 بانتظار التصحيح') : '❌ لم يسلّم'}</td><td>${x?.graded_at ? scoreTxt(x.score, t) : '—'}</td>
+      <td>${x ? `<button class="sm" onclick="openGrade('${sid(x.id)}')">${x.graded_at ? '✏️ تعديل' : '✔ تصحيح'}</button>` : ''}</td></tr>`).join('') : '<tr><td colspan="6" class="empty">مفيش طلبة في الصف ده.</td></tr>'}
+    </tbody></table></div>`;
+}
+
+function GradeModal() {
+  const x = S.subs.find(q => q.id === S.grading); if (!x) return '';
+  const t = taskOf(x.task_id) || {}, p = S.profiles.find(q => q.id === x.student_id);
+  const imgs = (x.images || []).map(q => S.imgs['submissions/' + q]).filter(Boolean);
+  return `<div class="ov" onclick="if(event.target===this)closeGrade()"><div class="mb wide">
+    <h3>${esc(p?.full_name || 'طالب')} — ${esc(t.title)}</h3>
+    <div class="mu">اتسلّم: ${fmt(x.submitted_at)}${isLate(x, t) ? ' ⏰ متأخر' : ''}</div>
+    ${x.answer_text ? `<p class="tkb">${esc(x.answer_text)}</p>` : ''}
+    ${imgs.length ? `<div class="imgs">${imgs.map(u => `<a href="${esc(safeUrl(u))}" target="_blank" rel="noopener noreferrer"><img src="${esc(safeUrl(u))}" alt="حل الطالب" loading="lazy"></a>`).join('')}</div>` : ((x.images || []).length ? '<div class="mu" style="margin-top:12px">جاري تحميل الصور...</div>' : '')}
+    <div class="ig" style="margin-top:16px"><label>الدرجة (من ${+t.max_score})</label><input id="g_score" type="number" min="0" max="${+t.max_score}" step="any" value="${esc(x.score ?? '')}"></div>
+    <div class="ig"><label>ملاحظة للطالب (اختياري)</label><textarea id="g_fb" rows="3" maxlength="1000">${esc(x.feedback || '')}</textarea></div>
+    <button class="btn" onclick="saveGrade()">💾 حفظ الدرجة</button>
+    ${x.graded_at ? '<button class="la" style="width:100%;margin-top:10px" onclick="reopenSub()">↩ فتح التسليم تاني للطالب</button>' : ''}
+    <button class="back" style="margin:14px 0 0" onclick="closeGrade()">إغلاق</button></div></div>`;
 }
 
 /* ---------- أكتر من فيديو في الدرس (شرح + حل) ---------- */
@@ -736,7 +990,6 @@ async function addLesson(e) {
     const n = Math.min(500, Math.max(1, +$('n_count').value || 100));
     const { data, error } = await sb.from('lessons').insert({
       title: $('n_title').value.trim(), grade, video_url: url,
-      exam_url: safeUrl($('n_exam').value.trim()) || null,
       video_meta: u2 ? JSON.stringify([$('n_lbl1').value.trim() || 'الشرح', $('n_lbl2').value.trim() || 'الحل']) : null,
       sort_order: S.lessons.filter(l => l.grade === grade).length + 1
     }).select('id').single();
@@ -804,13 +1057,6 @@ async function setNote(id) {
   await loadData(); render();
 }
 
-async function setScore(sid, lid) {
-  const x = examOf(sid, lid);
-  const sc = prompt('درجة الامتحان:', x?.score || '');
-  if (sc === null) return;
-  await sb.from('exams').upsert({ student_id: sid, lesson_id: lid, submitted: true, score: sc }, { onConflict: 'student_id,lesson_id' });
-  await loadData(); render();
-}
 
 /* ---------- الواجهات ---------- */
 function TopBar() {
@@ -834,10 +1080,10 @@ function App() {
     if (u.blocked || (st && st.blocked)) body = `<div class="blk"><h2>🚫 تم حظر الحساب مؤقتاً</h2><p>تواصل مع الأستاذ عبد المنعم رجب لمعرفة السبب وفك الحظر.</p></div>`;
     else if (u.role === 'parent') body = Parent();
     else if (S.view === 'video') body = VideoView();
-    else if (S.view === 'exam') body = ExamView();
+    else if (S.view === 'task') body = TaskView();
     else body = StudentHome();
   }
-  return TopBar() + `<div class="container">${body}</div>` + (S.codeModal ? CodeModal() : '') + (S.drawer ? Drawer() : '') + (S.printLesson ? PrintView() : '');
+  return TopBar() + `<div class="container">${body}</div>` + (S.codeModal ? CodeModal() : '') + (S.drawer ? Drawer() : '') + (S.grading ? GradeModal() : '') + (S.printLesson ? PrintView() : '');
 }
 
 function Landing() {
@@ -897,14 +1143,22 @@ function TeacherAuth() {
 
 function StudentHome() {
   const u = S.user;
+  const cnt = k => S.tasks.filter(t => t.kind === k && t.grade === u.grade && !subOf(u.id, t.id)).length;
+  const tab = (k, txt, n) => `<button class="dtb ${S.stab === k ? 'on' : ''}" onclick="setStab('${k}')">${txt}${n ? ` <span class="bdg">${n}</span>` : ''}</button>`;
+  return Tip() + `<div class="dt">${tab('lessons', '🎬 الدروس', 0)}${tab('exam', '📝 الامتحانات', cnt('exam'))}${tab('homework', '📚 الواجبات', cnt('homework'))}</div>`
+    + (S.stab === 'exam' || S.stab === 'homework' ? TaskList(S.stab) : Lessons());
+}
+
+function Lessons() {
+  const u = S.user;
   const ls = S.lessons.filter(l => l.grade === u.grade);
-  return Tip() + `<div class="sh"><h2>دروس ${esc(u.grade)}</h2><span>امتحن أولاً (لو وجد) ثم أدخل الكود لفتح الدرس</span></div>
+  return `<div class="sh"><h2>دروس ${esc(u.grade)}</h2><span>سلّم الامتحان المطلوب (لو وجد) ثم أدخل الكود لفتح الدرس</span></div>
   ${!ls.length ? `<div class="empty">لا توجد دروس متاحة لهذا الصف حالياً.</div>` : `<div class="grid">${ls.map((l, i) => {
     const un = !!hasUnlock(u.id, l.id);
-    const examDone = !l.exam_url || examOf(u.id, l.id)?.submitted;
+    const pend = pendingExam(u.id, l.id), examDone = !pend;
     let txt = '🔒 إدخال كود التفعيل', cls = '', click = `openCode('${sid(l.id)}')`;
     if (un) { txt = '▶ مشاهدة الدرس الآن'; cls = 'ok'; click = `openVideo('${sid(l.id)}')`; }
-    else if (!examDone) { txt = '📝 ادخل الامتحان المطلوب أولاً'; cls = 'ex'; click = `openExam('${sid(l.id)}')`; }
+    else if (!examDone) { txt = '📝 ادخل الامتحان المطلوب أولاً'; cls = 'ex'; click = `openTask('${sid(pend.id)}')`; }
     return `<div class="lc"><div class="num">${i + 1}</div><h3>${esc(l.title)}</h3><div class="mu">${esc(l.grade)}${videoLabels(l).length > 1 ? ' • 🎬 ' + videoLabels(l).map(esc).join(' + ') : ''}</div>
       <div class="st"><span class="dot ${un ? 'on' : ''}"></span>${un ? 'الدرس متاح للمشاهدة' : (!examDone ? 'مطلوب حل الامتحان أولاً' : 'جاهز لإدخال كود التفعيل')}</div>
       <button class="la ${cls}" onclick="${click}">${txt}</button></div>`;
@@ -920,14 +1174,6 @@ function CodeModal() {
     <button class="back" style="margin:14px 0 0" onclick="closeCode()">إلغاء</button></div></div>`;
 }
 
-function ExamView() {
-  const l = lesson(S.lessonId);
-  return `<button class="back" onclick="goHome()">← رجوع</button>
-  <div class="vc"><h2>📝 امتحان: ${esc(l?.title)}</h2>
-    <p class="mu" style="margin:12px 0 18px">افتح الامتحان وحله، وبعدين ارجع واضغط "خلصت الامتحان".</p>
-    ${safeUrl(l?.exam_url) ? `<a href="${esc(safeUrl(l.exam_url))}" target="_blank" rel="noopener noreferrer"><button class="btn" type="button">فتح الامتحان</button></a>` : '<p class="mu">رابط الامتحان غير صالح، كلّم المستر.</p>'}
-    <button class="la ok" style="width:100%;margin-top:12px" onclick="doneExam()">✔ خلصت الامتحان</button></div>`;
-}
 
 function VideoView() {
   const l = lesson(S.lessonId);
@@ -971,13 +1217,16 @@ function Parent() {
   return `<div class="sh"><h2>👨‍👩‍👦 متابعة الطالب: ${esc(st.full_name)}</h2><span>${esc(st.grade)}</span></div>
   <div class="vc" style="margin-bottom:22px"><h3 style="color:var(--pr);font-size:16px;margin-bottom:8px">📌 ملاحظات الأستاذ:</h3>
   <p style="font-weight:600">${esc(st.teacher_note || 'لا توجد ملاحظات حالياً من المستر.')}</p></div>
-  <div class="tw"><table><thead><tr><th>#</th><th>الدرس</th><th>فتح الحصة</th><th>وقت الفتح</th><th>آخر مشاهدة</th><th>درجة الامتحان</th></tr></thead><tbody>
-  ${!ls.length ? `<tr><td colspan="6" class="empty">لا توجد دروس.</td></tr>` : ls.map((l, i) => {
-    const un = hasUnlock(st.id, l.id), ex = examOf(st.id, l.id);
+  <div class="tw"><table><thead><tr><th>#</th><th>الدرس</th><th>فتح الحصة</th><th>وقت الفتح</th><th>آخر مشاهدة</th></tr></thead><tbody>
+  ${!ls.length ? `<tr><td colspan="5" class="empty">لا توجد دروس.</td></tr>` : ls.map((l, i) => {
+    const un = hasUnlock(st.id, l.id);
     const last = S.views.find(v => v.student_id === st.id && v.lesson_id === l.id);
-    return `<tr><td>${i + 1}</td><td>${esc(l.title)}</td><td>${un ? '✅ مفتوحة' : '🔒 مغلقة'}</td><td>${fmt(un?.unlocked_at)}</td><td>${fmt(last?.viewed_at)}</td>
-    <td>${!l.exam_url ? 'لا يوجد' : ex?.score ? esc(ex.score) : (ex?.submitted ? 'تم الحل - بانتظار الدرجة' : 'لم يحل')}</td></tr>`;
-  }).join('')}</tbody></table></div>`;
+    return `<tr><td>${i + 1}</td><td>${esc(l.title)}</td><td>${un ? '✅ مفتوحة' : '🔒 مغلقة'}</td><td>${fmt(un?.unlocked_at)}</td><td>${fmt(last?.viewed_at)}</td></tr>`;
+  }).join('')}</tbody></table></div>
+  <div class="sh" style="margin-top:26px"><h2>📝 الامتحانات والواجبات</h2></div>
+  <div class="tw"><table><thead><tr><th>النوع</th><th>العنوان</th><th>الحالة</th><th>وقت التسليم</th><th>الدرجة</th><th>ملاحظة المستر</th></tr></thead><tbody>
+  ${(() => { const ts = S.tasks.filter(t => t.grade === st.grade); return !ts.length ? '<tr><td colspan="6" class="empty">لا توجد امتحانات أو واجبات.</td></tr>' : ts.map(t => { const x = subOf(st.id, t.id), z = statusOf(x, t); return `<tr><td>${esc(KIND[t.kind] || '')}</td><td>${esc(t.title)}</td><td><span class="chip ${z.k}">${x ? (x.graded_at ? 'اتصحح' : 'بانتظار التصحيح') : 'لم يُسلَّم'}</span>${isLate(x, t) ? ' ⏰' : ''}</td><td>${x ? fmt(x.submitted_at) : '—'}</td><td>${x?.graded_at ? '<b>' + scoreTxt(x.score, t) + '</b>' : '—'}</td><td style="white-space:normal;min-width:160px">${esc(x?.feedback || '')}</td></tr>`; }).join(''); })()}
+  </tbody></table></div>`;
 }
 
 function Teacher() {
@@ -1018,8 +1267,7 @@ function Teacher() {
       <div class="ig"><label>اسم الفيديو (يظهر للطالب)</label><input id="n_lbl2" placeholder="الحل"></div>
       <div class="row"><div class="ig"><label>رفع فيديو</label><input type="file" id="n_file2" accept="video/*"></div>
       <div class="ig"><label>أو رابط Google Drive / mp4 مباشر</label><input id="n_url2" dir="ltr" placeholder="https://drive.google.com/file/d/..."></div></div></div>
-      <div class="row"><div class="ig"><label>رابط امتحان جوجل فورم (اختياري)</label><input id="n_exam" dir="ltr"></div>
-      <div class="ig"><label>عدد الأكواد</label><input type="number" id="n_count" value="100" min="1" max="500"></div></div>
+      <div class="row"><div class="ig"><label>عدد الأكواد</label><input type="number" id="n_count" value="100" min="1" max="500"></div></div>
       <button class="btn" type="submit">حفظ الدرس وتوليد الأكواد</button></form>
       ${S.lessons.map(l => {
         const cs = S.codes.filter(c => c.lesson_id === l.id), free = cs.filter(c => !c.used_by);
@@ -1033,15 +1281,10 @@ function Teacher() {
         ${S.showCodes === l.id ? `<textarea class="cl" readonly>${free.map(c => esc(c.code)).join('\n')}</textarea>` : ''}</div>`;
       }).join('') || '<div class="empty">لا توجد دروس.</div>'}`;
   } else {
-    body = `<div class="tw"><table><thead><tr><th>الطالب</th><th>الدرس</th><th>الحالة</th><th>الدرجة</th><th></th></tr></thead><tbody>
-    ${!S.exams.length ? `<tr><td colspan="5" class="empty">لا توجد امتحانات مسلّمة.</td></tr>` : S.exams.map(x => `<tr>
-      <td>${esc(S.profiles.find(p => p.id === x.student_id)?.full_name)}</td><td>${esc(lesson(x.lesson_id)?.title)}</td>
-      <td>${x.submitted ? 'تم الحل' : '—'}</td><td>${esc(x.score || '—')}</td>
-      <td><button class="sm" onclick="setScore('${sid(x.student_id)}','${sid(x.lesson_id)}')">إدخال الدرجة</button></td></tr>`).join('')}
-    </tbody></table></div>`;
+    body = TasksTab();
   }
   return `<div class="sh"><h2>لوحة المستر</h2><span>${people.length} حساب مسجل</span></div>
-  <div class="dt">${T('users', '👥 الحسابات')}${T('lessons', '🎬 الدروس والأكواد')}${T('exams', '📝 الامتحانات')}</div>${body}`;
+  <div class="dt">${T('users', '👥 الحسابات')}${T('lessons', '🎬 الدروس والأكواد')}${T('exams', '📝 الامتحانات والواجبات')}</div>${body}`;
 }
 
 loadAll();
